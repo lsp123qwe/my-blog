@@ -1,0 +1,17 @@
+{
+  "name": "mist-isle-blog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "雾屿手记 · 带写作台的个人博客",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}
