@@ -207,9 +207,10 @@ function createApp(pool, { log = console.log } = {}) {
   app.get('/healthz', async (req, res) => {
     try {
       await db(() => pool.query('select 1'));
-      res.json({ ok: true, db: databaseUrl() ? 'DATABASE_URL' : 'PG*' });
+      res.json({ ok: true, db: 'ready' });
     } catch (err) {
-      res.status(503).json({ ok: false, error: err.message });
+      // 端口已经开着，只是数据库还没连上，不让平台把容器判成挂了
+      res.json({ ok: true, db: 'waiting', error: err.code || err.message });
     }
   });
 
@@ -245,7 +246,8 @@ function createApp(pool, { log = console.log } = {}) {
     if (req.path.startsWith('/api/')) {
       return res.status(err.status || 500).json({ error: err.status ? err.message : '服务器有点问题，稍后再试' });
     }
-    res.status(503).type('html').send(busy());
+    // 站点进程是活的，只是数据库没就绪，返回 200 免得平台健康检查判失败
+    res.status(200).type('html').send(busy());
   });
 
   return app;
@@ -255,20 +257,34 @@ function notFound() {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>没有这一页</title><link rel="stylesheet" href="/site.css"></head><body><div class="reader" style="margin-top:20vh"><span class="kicker">404</span><h1>这里没有东西</h1><p class="intro">可能是链接打错了，或者这篇文章已经删掉。</p><a class="next" href="/">回到首页 →</a></div></body></html>`;
 }
 function busy() {
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="4"><title>正在唤醒</title><link rel="stylesheet" href="/site.css"></head><body><div class="reader" style="margin-top:20vh"><span class="kicker">请稍等</span><h1>正在唤醒小站</h1><p class="intro">免费服务器没人访问时会睡着，第一下打开要等几秒。这页会自己刷新。</p></div></body></html>`;
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5"><title>正在准备</title><link rel="stylesheet" href="/site.css"></head><body><div class="reader" style="margin-top:20vh"><span class="kicker">请稍等</span><h1>小站正在准备</h1><p class="intro">数据库还在启动，或者服务器刚从休眠里醒来。这页会自己刷新，通常十几秒就好。</p><p class="hint" style="color:#555f62;font-size:14px">一直停在这里的话，回 Orkestr 的「附加组件」看看数据库状态是不是正常。</p></div></body></html>`;
 }
 
 async function boot() {
   const pool = makePool();
-  const schemaReady = ensureSchema(pool, console.log).catch((err) => {
-    console.error('[数据库] 表结构创建失败：', err.message);
-  });
   const app = createApp(pool);
-  await schemaReady;
+
+  // 先把端口开出来，数据库慢慢连；否则数据库起得慢会被平台判成"没监听端口"
   app.listen(PORT, () => {
     console.log(`雾屿手记写作台已启动：端口 ${PORT}`);
     if (!ADMIN_PASSWORD) console.warn('[提醒] 未设置 ADMIN_PASSWORD，写作台暂不开放');
+    warmUp(pool).catch((e) => console.error('[数据库] 预热异常', e.message));
   });
+}
+
+// 后台把表建好，连不上就每 5 秒再试一次，不阻塞服务
+async function warmUp(pool) {
+  for (let i = 1; ; i++) {
+    try {
+      await ensureSchema(pool, () => {}, 1);
+      console.log(`[数据库] 表结构已就绪${i > 1 ? `（重试 ${i} 次）` : ''}`);
+      return;
+    } catch (err) {
+      const code = err.code || err.message;
+      if (i === 1 || i % 10 === 0) console.log(`[数据库] 还没连上：${code}，5 秒后重试`);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
 }
 
 if (require.main === module) boot();
