@@ -1249,8 +1249,6 @@ html.can-anim .hero-figure {
   display: block;
   position: relative;
   z-index: 1;
-  /* 图不接点击：点图等于点整张卡片，直接进文章 */
-  pointer-events: none;
   aspect-ratio: 4 / 3;
   border-radius: 3px;
   overflow: hidden;
@@ -3801,7 +3799,7 @@ ${heroFigure}
             .join('');
           const ar = p.coverW && p.coverH ? ` style="aspect-ratio:${p.coverW} / ${p.coverH}"` : '';
           const thumb = p.cover
-            ? `<span class="card-thumb"${ar}><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></span>`
+            ? `<a class="card-thumb"${ar} href="/p/${encodeURIComponent(p.slug)}/" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></a>`
             : '';
           const lead = idx === 0 ? ' post-card--lead' : '';
           const mins = p.minutes >= 3 ? `<span class="card-dot" aria-hidden="true"></span><span>${p.minutes} 分钟</span>` : '';
