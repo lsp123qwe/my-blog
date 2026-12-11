@@ -1140,6 +1140,7 @@ body.is-locked {
   width: auto;
   max-width: 100%;
   height: min(470px, 50vh);
+  height: min(470px, 50svh);
   margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
   border-radius: 2px;
@@ -2657,6 +2658,7 @@ html.theme-anim::view-transition-new(root) {
     justify-self: center;
     width: auto;
     height: min(380px, 46vh);
+    height: min(380px, 46svh);
     border-radius: 2px;
   }
 }
@@ -2680,6 +2682,7 @@ html.theme-anim::view-transition-new(root) {
     justify-self: center;
     width: auto;
     height: min(330px, 40vh);
+    height: min(330px, 40svh);
   }
   body {
     font-size: 16px;
