@@ -1249,6 +1249,8 @@ html.can-anim .hero-figure {
   display: block;
   position: relative;
   z-index: 1;
+  /* 图不接点击：点图等于点整张卡片，直接进文章 */
+  pointer-events: none;
   aspect-ratio: 4 / 3;
   border-radius: 3px;
   overflow: hidden;
