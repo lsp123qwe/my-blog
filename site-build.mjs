@@ -15,6 +15,87 @@ const ROOT = process.cwd();
 const DIST = path.join(ROOT, 'dist');
 const REPO_SLUG = process.env.BLOG_REPO || 'lsp123qwe/my-blog';
 
+/* ------------------------------------------------------------
+   环境归位
+   ------------------------------------------------------------
+   手机用网页上传有两个后遗症，这套逻辑专门兜住它们：
+     1. 同名文件传不上去，浏览器会存成 “xxx (1).mjs”“xxx.txt”，
+        于是构建跑的还是旧文件；
+     2. 手机上选不了文件夹，content/、public/ 里的东西全散在根目录。
+   原则：只把文件搬到家，已有的文件一律不覆盖——
+   后台里改过的标题、写过的文章，绝不能被仓库根目录的旧文件顶掉。
+   ------------------------------------------------------------ */
+
+const IMG_RE = /\.(jpe?g|png|gif|webp|avif|svg)$/i;
+
+async function has(p) {
+  try {
+    await stat(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 目标不存在时才搬；返回是否真的搬了 */
+async function adopt(from, to) {
+  try {
+    if (!(await has(from))) return false;
+    await mkdir(path.dirname(to), { recursive: true });
+    if (await has(to)) return false;
+    await cp(from, to);
+    await rm(from, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function prepareRepo() {
+  const moved = [];
+
+  if (await adopt(path.join(ROOT, 'site.json'), path.join(ROOT, 'content/site.json'))) {
+    moved.push('content/site.json');
+  }
+  if (await adopt(path.join(ROOT, 'about.md'), path.join(ROOT, 'content/pages/about.md'))) {
+    moved.push('content/pages/about.md');
+  }
+  if (await adopt(path.join(ROOT, 'favicon.svg'), path.join(ROOT, 'public/favicon.svg'))) {
+    moved.push('public/favicon.svg');
+  }
+
+  const entries = await readdir(ROOT, { withFileTypes: true }).catch(() => []);
+  let posts = 0;
+  let images = 0;
+
+  for (const e of entries) {
+    if (!e.isFile()) continue;
+    const name = e.name;
+    const full = path.join(ROOT, name);
+
+    if (/\.(md|markdown)$/i.test(name)) {
+      if (/^readme\./i.test(name)) continue;
+      if (await adopt(full, path.join(ROOT, 'content/posts', name))) posts++;
+      continue;
+    }
+
+    if (IMG_RE.test(name) && name !== 'favicon.svg') {
+      if (await adopt(full, path.join(ROOT, 'public/images', name))) images++;
+    }
+  }
+
+  if (posts) moved.push(`${posts} 篇文章`);
+  if (images) moved.push(`${images} 张图片`);
+  if (moved.length) console.log(`· 已归位：${moved.join('、')}`);
+
+  // 手机上传留下的重复文件，只提示，不删（怕误伤）
+  const junk = entries
+    .filter((e) => e.isFile() && /\(\d+\)|\.txt$/i.test(e.name) && !/^Dockerfile\b/.test(e.name))
+    .map((e) => e.name);
+  if (junk.length) {
+    console.log(`· 仓库里有多余文件（不影响构建，可删）：${junk.slice(0, 6).join('、')}`);
+  }
+}
 // ============================================================
 //  Markdown 渲染器（零依赖）
 //  块级：标题 / 段落 / 列表（可嵌套）/ 引用 / 代码块 / 表格 / 分隔线
@@ -1058,6 +1139,48 @@ body.is-locked {
   padding: 5.5rem 0 3.4rem;
 }
 
+/* 站点封面：桌面左文右图 */
+.hero.has-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: clamp(2rem, 4.5vw, 4rem);
+  align-items: center;
+  padding: 4.4rem 0 3rem;
+}
+
+.hero-body {
+  min-width: 0;
+}
+
+.hero-figure {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--bg-soft);
+  box-shadow: var(--shadow-md);
+  clip-path: inset(0 0 100% 0 round 18px);
+}
+
+html.can-anim .hero-figure {
+  animation: figureIn 1.05s var(--ease) 0.15s both;
+}
+
+@keyframes figureIn {
+  to {
+    clip-path: inset(0 0 0 0 round 18px);
+  }
+}
+
+.hero-figure img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.07) translate3d(0, var(--py, 0px), 0);
+  will-change: transform;
+}
+
 .hero::before {
   content: '';
   position: absolute;
@@ -1196,6 +1319,41 @@ body.is-locked {
   transition: padding-left 0.45s var(--ease), background 0.4s var(--ease);
 }
 
+/* 有封面的卡片：左文右图 */
+.post-card.has-thumb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 1.6rem;
+  align-items: center;
+}
+
+.card-main {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.card-thumb {
+  display: block;
+  position: relative;
+  z-index: 1;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.7s var(--ease);
+}
+
+.post-card:hover .card-thumb img {
+  transform: scale(1.06);
+}
+
 .post-card:hover {
   padding-left: 0.85rem;
 }
@@ -1327,6 +1485,82 @@ body.is-locked {
 /* ============================================================
    列表页通用头
    ============================================================ */
+/* ============================================================
+   订阅页 /feed/
+   ============================================================ */
+.feed-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 1.9rem 0 1rem;
+}
+
+.feed-url {
+  flex: 1 1 250px;
+  min-width: 0;
+  padding: 0.7rem 0.95rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+
+.btn-copy {
+  flex: 0 0 auto;
+}
+
+.feed-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.feed-h2 {
+  margin: 2.8rem 0 0.5rem;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.feed-list li {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.feed-list a {
+  font-size: 1rem;
+  font-weight: 550;
+}
+
+.feed-list time {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-list p {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.feed-tip {
+  margin-top: 1.6rem;
+}
+
 .page-head {
   padding: 4.6rem 0 2.6rem;
 }
@@ -1674,6 +1908,18 @@ body.is-locked {
 
 .post-body blockquote p {
   margin: 0.5em 0;
+}
+
+/* 图片下载完再淡入，避免白块突现 */
+img.is-loaded {
+  animation: imgIn 0.55s var(--ease);
+}
+
+@keyframes imgIn {
+  from {
+    opacity: 0.25;
+    filter: blur(7px);
+  }
 }
 
 .post-body img {
@@ -2480,7 +2726,33 @@ html.theme-anim::view-transition-new(root) {
   }
 }
 
+@media (max-width: 899px) {
+  .hero.has-cover {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    padding-top: 3.4rem;
+  }
+
+  .hero-figure {
+    order: 2;
+    aspect-ratio: 16 / 10;
+    border-radius: 14px;
+  }
+}
+
 @media (max-width: 720px) {
+  /* 手机上缩略图放到卡片顶部，"阅读全文"才能回到右边缘 */
+  .post-card.has-thumb {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.95rem;
+  }
+
+  .card-thumb {
+    order: -1;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+  }
   body {
     font-size: 16px;
   }
@@ -2599,6 +2871,198 @@ html.theme-anim::view-transition-new(root) {
 }
 
 /* ============================================================
+   微交互：按压回弹
+   按下 ~90ms 快速塌陷（跟手），松手 ~420ms 过冲回弹（有重量感）。
+   ============================================================ */
+:root {
+  --press-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 统一：松手时用弹簧曲线回到原位 */
+.btn,
+.tag,
+.tag-card,
+.post-nav a,
+.copy-btn,
+.copy-link,
+.btn-copy,
+.search-close,
+.lightbox-close,
+.icon-btn,
+.to-top,
+.nav a {
+  transition: transform 0.42s var(--spring), box-shadow 0.3s var(--ease),
+    background-color 0.25s var(--ease), border-color 0.25s var(--ease),
+    color 0.25s var(--ease), opacity 0.3s var(--ease);
+}
+
+/* 按下：极短时长，反馈必须立刻到位 */
+.btn:active,
+.tag:active,
+.tag-card:active,
+.post-nav a:active,
+.copy-btn:active,
+.copy-link:active,
+.btn-copy:active,
+.search-close:active,
+.lightbox-close:active,
+.icon-btn:active,
+.nav a:active {
+  transition-duration: 0.09s;
+  transition-timing-function: var(--press-ease);
+}
+
+/* 形变量：越小的控件缩得越多，大块只做轻微位移 */
+.btn:active {
+  transform: translateY(1px) scale(0.965);
+}
+.tag:active {
+  transform: translateY(0) scale(0.94);
+}
+.tag-card:active {
+  transform: translateY(-1px) scale(0.975);
+}
+.post-nav a:active {
+  transform: translateY(0) scale(0.975);
+}
+.copy-btn:active,
+.btn-copy:active {
+  transform: scale(0.93);
+}
+.search-close:active {
+  transform: scale(0.9);
+}
+.lightbox-close:active,
+.icon-btn:active {
+  transform: scale(0.86);
+}
+.copy-link:active {
+  transform: scale(0.96);
+}
+.nav a:active {
+  transform: translateY(1px);
+}
+.to-top:active {
+  transform: scale(0.88);
+  transition-duration: 0.1s;
+  transition-timing-function: var(--press-ease);
+}
+
+/* 按下瞬间的凹陷阴影，模拟实体按键的行程 */
+.btn:active,
+.tag-card:active,
+.post-nav a:active,
+.copy-link:active,
+.copy-btn:active,
+.btn-copy:active {
+  box-shadow: inset 0 2px 5px rgba(26, 26, 24, 0.13);
+}
+
+/* 列表项：按下时被指尖推开一点 */
+.post-card {
+  transition: padding-left 0.45s var(--ease), background-color 0.4s var(--ease),
+    transform 0.42s var(--spring);
+}
+
+.post-card:active {
+  transform: translateX(2px) scale(0.998);
+  transition-duration: 0.1s;
+  transition-timing-function: var(--press-ease);
+}
+
+.post-card:active .card-thumb img {
+  transform: scale(0.985);
+  transition-duration: 0.12s;
+}
+
+.line-item,
+.related-item,
+.search-hit {
+  transition: transform 0.42s var(--spring), padding-left 0.4s var(--ease),
+    background-color 0.3s var(--ease), color 0.25s var(--ease);
+}
+
+.line-item:active,
+.related-item:active {
+  transform: translateX(3px);
+  transition-duration: 0.1s;
+  transition-timing-function: var(--press-ease);
+}
+
+.search-hit:active {
+  transform: scale(0.99);
+  background: var(--bg-soft);
+  transition-duration: 0.1s;
+}
+
+/* 正文链接：按下沉 1px，像真的按到纸上 */
+.post-body a {
+  transition: border-color 0.25s var(--ease), background-color 0.25s var(--ease),
+    transform 0.42s var(--spring);
+}
+
+.post-body a:active {
+  transform: translateY(1px);
+  transition-duration: 0.09s;
+  transition-timing-function: var(--press-ease);
+}
+
+/* 主题开关：图标按下收一下，松开弹回 */
+.theme-toggle svg {
+  transition: transform 0.45s var(--spring);
+}
+
+.theme-toggle:active svg {
+  transform: scale(0.82) rotate(-14deg);
+}
+
+/* 复制成功：数字/文字轻轻弹一下 */
+@keyframes pressPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.13);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.copy-btn.is-done,
+.copy-link.is-done,
+.btn-copy.is-done {
+  animation: pressPop 0.46s var(--spring);
+}
+
+/* 触屏：去掉系统灰块 */
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 触屏没有真 hover：清掉悬停位移，避免点完粘住；但按下反馈保留 */
+@media (hover: none) {
+  .post-card:hover:not(:active) {
+    padding-left: 0;
+  }
+
+  .post-card:hover:not(:active) .card-thumb img {
+    transform: scale(1);
+  }
+
+  .tag:hover:not(:active),
+  .tag-card:hover:not(:active),
+  .btn:hover:not(:active),
+  .post-nav a:hover:not(:active),
+  .line-item:hover:not(:active),
+  .related-item:hover:not(:active) {
+    transform: none;
+  }
+}
+
+/* ============================================================
    无障碍与降级
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -2664,6 +3128,9 @@ function SITE_CLIENT() {
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var canVT = typeof document.startViewTransition === 'function';
+
+  /* iOS Safari 只在文档有 touch 监听时才给 :active 上样式，否则按压反馈全失效 */
+  document.addEventListener('touchstart', function () {}, { passive: true });
 
   /* ---- 深浅色 ---- */
   var toggle = document.querySelector('.theme-toggle');
@@ -2748,6 +3215,14 @@ function SITE_CLIENT() {
   (function () {
     var items = document.querySelectorAll('[data-reveal]');
     if (!items.length) return;
+    // 入场动画结束后摘掉 data-reveal：把 transition 还给元素自己，
+    // 否则卡片的按压/悬停会被 0.8s 的入场过渡拖慢。
+    function settle(el) {
+      el.classList.add('is-in');
+      setTimeout(function () {
+        el.removeAttribute('data-reveal');
+      }, 1300);
+    }
     if (!('IntersectionObserver' in window) || reduce) {
       for (var i = 0; i < items.length; i++) items[i].classList.add('is-in');
       return;
@@ -2757,7 +3232,7 @@ function SITE_CLIENT() {
       function (entries) {
         entries.forEach(function (en) {
           if (en.isIntersecting) {
-            en.target.classList.add('is-in');
+            settle(en.target);
             io.unobserve(en.target);
           }
         });
@@ -2768,7 +3243,7 @@ function SITE_CLIENT() {
     // 兜底：3 秒后仍未显示的，直接显示
     setTimeout(function () {
       for (var k = 0; k < items.length; k++) {
-        if (!items[k].classList.contains('is-in')) items[k].classList.add('is-in');
+        if (!items[k].classList.contains('is-in')) settle(items[k]);
       }
     }, 3000);
   })();
@@ -3003,6 +3478,115 @@ function SITE_CLIENT() {
       }
     });
   }
+
+  /* ---- 图片载入淡入（本地缓存命中时直接显示） ---- */
+  Array.prototype.forEach.call(document.querySelectorAll('img'), function (img) {
+    if (img.complete && img.naturalWidth) {
+      img.classList.add('is-loaded');
+    } else {
+      img.addEventListener('load', function () {
+        img.classList.add('is-loaded');
+      });
+    }
+  });
+
+  /* ---- 首屏数字滚动 ---- */
+  var counters = document.querySelectorAll('[data-count]');
+  if (counters.length) {
+    if (reduce || !('IntersectionObserver' in window)) {
+      Array.prototype.forEach.call(counters, function (c) {
+        c.textContent = c.getAttribute('data-count');
+      });
+    } else {
+      var runCount = function (el) {
+        var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+        if (!target) {
+          el.textContent = '0';
+          return;
+        }
+        var t0 = 0;
+        var step = function (ts) {
+          if (!t0) t0 = ts;
+          var k = Math.min(1, (ts - t0) / 820);
+          var e = 1 - Math.pow(1 - k, 3);
+          el.textContent = String(Math.round(target * e));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      };
+      var co = new IntersectionObserver(function (list) {
+        list.forEach(function (en) {
+          if (en.isIntersecting) {
+            runCount(en.target);
+            co.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.5 });
+      Array.prototype.forEach.call(counters, function (c) {
+        co.observe(c);
+      });
+    }
+  }
+
+  /* ---- 封面随滚动轻微位移（视差） ---- */
+  var parallax = document.querySelectorAll('[data-para]');
+  if (parallax.length && !reduce) {
+    var ticking = false;
+    var shift = function () {
+      ticking = false;
+      var vh = window.innerHeight || 800;
+      Array.prototype.forEach.call(parallax, function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.bottom < -200 || r.top > vh + 200) return;
+        var k = (r.top + r.height / 2 - vh / 2) / vh;
+        var amt = parseFloat(el.getAttribute('data-para')) || 0.08;
+        el.style.setProperty('--py', (k * amt * 140).toFixed(1) + 'px');
+      });
+    };
+    var onScroll = function () {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(shift);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    shift();
+  }
+
+  /* ---- 复制地址按钮（订阅页） ---- */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy-text]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy-text') || '';
+      var label = btn.textContent;
+      var done = function () {
+        btn.textContent = '已复制';
+        btn.classList.add('is-done');
+        setTimeout(function () {
+          btn.textContent = label;
+          btn.classList.remove('is-done');
+        }, 1600);
+      };
+      var fallback = function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          done();
+        } catch (err) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+    });
+  });
 }
 
 /* ------------------------------------------------------------
@@ -3112,7 +3696,7 @@ ${body}
   <div class="footer-inner">
     <p class="footer-line">${site.footer ? escapeHtml(site.footer) : `© ${new Date().getFullYear()} ${escapeHtml(site.author || site.title)}`}</p>
     <p class="footer-sub">
-      <a href="/rss.xml">RSS</a>
+      <a href="/feed/">RSS</a>
       <span class="fdot" aria-hidden="true">·</span>
       <a href="/archive/">归档</a>
       <span class="fdot" aria-hidden="true">·</span>
@@ -3152,20 +3736,30 @@ ${body}
    ------------------------------------------------------------ */
 function homePage({ site, posts, tags }) {
   const latest = posts[0];
-  const hero = `  <section class="hero">
-    <p class="hero-eyebrow" data-reveal style="--d:0ms">
-      <span class="pulse" aria-hidden="true"></span>
-      ${latest ? `最近更新 · ${longDate(latest.date)}` : '等待第一篇'}
-    </p>
-    <h1 class="hero-title" data-reveal style="--d:70ms">${escapeHtml(site.title)}</h1>
-    ${site.subtitle ? `<p class="hero-sub" data-reveal style="--d:140ms">${escapeHtml(site.subtitle)}</p>` : ''}
-    <div class="hero-meta" data-reveal style="--d:210ms">
-      <span><b>${posts.length}</b> 篇文章</span>
-      <span class="sep"></span>
-      <span><b>${tags.length}</b> 个标签</span>
-      <span class="sep"></span>
-      <a class="hero-rss" href="/rss.xml">订阅</a>
+  const heroFigure = site.cover
+    ? `    <figure class="hero-figure">
+      <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08"
+           fetchpriority="high" decoding="async" width="1200" height="900">
+    </figure>`
+    : '';
+
+  const hero = `  <section class="hero${site.cover ? ' has-cover' : ''}">
+    <div class="hero-body">
+      <p class="hero-eyebrow" data-reveal style="--d:0ms">
+        <span class="pulse" aria-hidden="true"></span>
+        ${latest ? `最近更新 · ${longDate(latest.date)}` : '等待第一篇'}
+      </p>
+      <h1 class="hero-title" data-reveal style="--d:70ms">${escapeHtml(site.title)}</h1>
+      ${site.subtitle ? `<p class="hero-sub" data-reveal style="--d:140ms">${escapeHtml(site.subtitle)}</p>` : ''}
+      <div class="hero-meta" data-reveal style="--d:210ms">
+        <span><b data-count="${posts.length}">0</b> 篇文章</span>
+        <span class="sep"></span>
+        <span><b data-count="${tags.length}">0</b> 个标签</span>
+        <span class="sep"></span>
+        <a class="hero-rss" href="/feed/">RSS 订阅</a>
+      </div>
     </div>
+${heroFigure}
   </section>`;
 
   const list = posts.length
@@ -3175,20 +3769,26 @@ function homePage({ site, posts, tags }) {
           const tagHtml = (p.tagLinks || [])
             .map((t) => `<a class="tag" href="/tags/${encodeURIComponent(t.slug)}/">${escapeHtml(t.name)}</a>`)
             .join('');
-          return `    <article class="post-card" data-reveal style="--d:${Math.min(idx * 60, 360)}ms">
-      <div class="card-top">
-        <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>
-        <span class="card-dot" aria-hidden="true"></span>
-        <span>${p.minutes} 分钟</span>
+          const thumb = p.cover
+            ? `<span class="card-thumb"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></span>`
+            : '';
+          return `    <article class="post-card${thumb ? ' has-thumb' : ''}" data-reveal style="--d:${Math.min(idx * 60, 360)}ms">
+      <div class="card-main">
+        <div class="card-top">
+          <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>
+          <span class="card-dot" aria-hidden="true"></span>
+          <span>${p.minutes} 分钟</span>
+        </div>
+        <h2 class="card-title"><a href="/p/${encodeURIComponent(p.slug)}/">${escapeHtml(p.title)}</a></h2>
+        ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
+        <div class="card-foot">
+          ${tagHtml ? `<div class="card-tags">${tagHtml}</div>` : '<span></span>'}
+          <span class="card-arrow" aria-hidden="true">阅读全文
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M5 12h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </div>
       </div>
-      <h2 class="card-title"><a href="/p/${encodeURIComponent(p.slug)}/">${escapeHtml(p.title)}</a></h2>
-      ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
-      <div class="card-foot">
-        ${tagHtml ? `<div class="card-tags">${tagHtml}</div>` : '<span></span>'}
-        <span class="card-arrow" aria-hidden="true">阅读全文
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M5 12h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-      </div>
+      ${thumb}
     </article>`;
         })
         .join('\n')
@@ -3405,9 +4005,64 @@ ${items}
 </rss>`;
 }
 
+/* ------------------------------------------------------------
+   订阅页 /feed/
+   给人看的：说明怎么订阅、地址可复制、最近文章列表。
+   /rss.xml 本身只留给阅读器。
+   ------------------------------------------------------------ */
+function feedPage({ site, posts }) {
+  const base = (site.url || '').replace(/\/$/, '');
+  const feedUrl = base ? `${base}/rss.xml` : '/rss.xml';
+  const recent = posts.slice(0, 20);
+
+  const list = recent
+    .map((p) => {
+      const text = p.description || stripMarkdown(p.body, 90);
+      return `      <li>
+        <a href="/p/${encodeURIComponent(p.slug)}/">${escapeHtml(p.title)}</a>
+        <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>
+        ${text ? `<p>${escapeHtml(text)}</p>` : ''}
+      </li>`;
+    })
+    .join('\n');
+
+  const body = `  <section class="page-head">
+    <p class="page-eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span>RSS 订阅</p>
+    <h1 class="page-title" data-reveal style="--d:60ms">订阅这个博客</h1>
+    <p class="page-sub" data-reveal style="--d:120ms">把地址加进阅读器，有新文章会自动出现在你的列表里，不用每天来刷。</p>
+  </section>
+
+  <div class="feed-box" data-reveal style="--d:180ms">
+    <input class="feed-url" type="text" value="${escapeHtml(feedUrl)}" readonly aria-label="RSS 地址" spellcheck="false">
+    <button class="btn btn-copy" type="button" data-copy-text="${escapeHtml(feedUrl)}">复制地址</button>
+  </div>
+
+  <p class="feed-note" data-reveal style="--d:230ms">
+    常见阅读器：Feedly、Inoreader、NetNewsWire、Reeder、FreshRSS。
+    手机上没有的话，App Store 搜 <b>RSS 阅读器</b> 随便装一个，把上面的地址粘进去就行。
+  </p>
+
+  <h2 class="feed-h2" data-reveal>最近 ${recent.length} 篇</h2>
+  <ol class="feed-list" data-reveal>
+${list}
+  </ol>
+
+  <p class="feed-note feed-tip" data-reveal>
+    （那个地址本身是给软件读的文件，直接用浏览器打开会看到一串标签，这是正常的。要看文章就从这里点进去。）
+  </p>`;
+
+  return layout({
+    site,
+    title: 'RSS 订阅',
+    description: `订阅 ${site.title}，新文章自动推送`,
+    body,
+    canonical: '/feed/',
+  });
+}
+
 function sitemap({ site, posts, tags }) {
   const base = (site.url || '').replace(/\/$/, '');
-  const urls = [`${base}/`, `${base}/archive/`, `${base}/tags/`];
+  const urls = [`${base}/`, `${base}/archive/`, `${base}/tags/`, `${base}/feed/`];
   if (site.aboutEnabled) urls.push(`${base}/about/`);
   posts.forEach((p) =>
     urls.push([`${base}/p/${encodeURIComponent(p.slug)}/`, fmtDate(p.date)])
@@ -3603,7 +4258,7 @@ collections:
           - { label: 作者, name: author, widget: string, required: false }
           - { label: 网站地址, name: url, widget: string, required: false, hint: '例如 https://my-blog.orkestr.run（结尾不要带斜杠）' }
           - { label: 页脚文字, name: footer, widget: string, required: false, hint: 显示在每页最底部 }
-          - { label: 分享封面图, name: cover, widget: image, required: false, choose_url: true, hint: 分享到微信时的缩略图，可留空 }
+          - { label: 首页大图, name: cover, widget: image, required: false, choose_url: true, hint: 显示在首页标题旁边；分享到微信时也当缩略图，可留空 }
 `;
 
 /* ------------------------------------------------------------
@@ -3625,6 +4280,7 @@ const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
+  '.xsl': 'application/xml; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.yml': 'text/yaml; charset=utf-8',
   '.yaml': 'text/yaml; charset=utf-8',
@@ -3974,6 +4630,8 @@ async function bigImages(dir, limit = 400 * 1024) {
 async function main() {
   const t0 = Date.now();
 
+  await prepareRepo();
+
   await rm(DIST, { recursive: true, force: true });
   await mkdir(DIST, { recursive: true });
 
@@ -4180,6 +4838,7 @@ async function main() {
       pageClass: 'is-404',
     })
   );
+  await write('feed/index.html', feedPage({ site, posts }));
   await write('rss.xml', rssFeed({ site, posts }));
   await write('sitemap.xml', sitemap({ site, posts, tags }));
   await write('robots.txt', robotsTxt(site));
