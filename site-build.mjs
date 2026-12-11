@@ -994,6 +994,8 @@ button {
 
 .nav a {
   position: relative;
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-size: 0.875rem;
   color: var(--muted);
   padding: 6px 11px;
@@ -2870,6 +2872,49 @@ html.theme-anim::view-transition-new(root) {
   }
 }
 
+/* 窄屏：顶栏折成两行，导航不再被挤成一字一行 */
+@media (max-width: 400px) {
+  .header-inner {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 4px 16px 0;
+  }
+
+  .brand {
+    order: 1;
+    height: 42px;
+  }
+
+  .brand-text {
+    max-width: 52vw;
+  }
+
+  .actions {
+    order: 2;
+    margin-left: auto;
+    height: 42px;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    height: 38px;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .nav a {
+    padding: 8px 10px;
+  }
+
+  .nav a.is-active::after {
+    left: 10px;
+    right: 10px;
+    bottom: 4px;
+  }
+}
+
 /* ============================================================
    微交互：按压回弹
    按下 ~90ms 快速塌陷（跟手），松手 ~420ms 过冲回弹（有重量感）。
@@ -3653,7 +3698,6 @@ ${pageClass === 'is-post' && opts.post ? `<meta property="article:published_time
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="stylesheet" href="/assets/style.css?v=${ASSET_VER}">
-<link rel="alternate" type="application/rss+xml" title="${escapeHtml(site.title)}" href="/rss.xml">
 <link rel="sitemap" type="application/xml" href="/sitemap.xml">
 ${ld}
 <script>
@@ -3695,13 +3739,6 @@ ${body}
 <footer class="site-footer">
   <div class="footer-inner">
     <p class="footer-line">${site.footer ? escapeHtml(site.footer) : `© ${new Date().getFullYear()} ${escapeHtml(site.author || site.title)}`}</p>
-    <p class="footer-sub">
-      <a href="/feed/">RSS</a>
-      <span class="fdot" aria-hidden="true">·</span>
-      <a href="/archive/">归档</a>
-      <span class="fdot" aria-hidden="true">·</span>
-      <a href="/admin/" rel="nofollow">写文章</a>
-    </p>
   </div>
 </footer>
 
@@ -3755,8 +3792,6 @@ function homePage({ site, posts, tags }) {
         <span><b data-count="${posts.length}">0</b> 篇文章</span>
         <span class="sep"></span>
         <span><b data-count="${tags.length}">0</b> 个标签</span>
-        <span class="sep"></span>
-        <a class="hero-rss" href="/feed/">RSS 订阅</a>
       </div>
     </div>
 ${heroFigure}
@@ -3974,95 +4009,11 @@ function notFoundPage() {
 }
 
 /* ------------------------------------------------------------
-   RSS / sitemap / robots
+   sitemap / robots
    ------------------------------------------------------------ */
-function rssFeed({ site, posts }) {
-  const base = (site.url || '').replace(/\/$/, '');
-  const items = posts
-    .slice(0, 30)
-    .map(
-      (p) => `    <item>
-      <title>${escapeHtml(p.title)}</title>
-      <link>${base}/p/${encodeURIComponent(p.slug)}/</link>
-      <guid isPermaLink="true">${base}/p/${encodeURIComponent(p.slug)}/</guid>
-      ${parseDate(p.date) ? `<pubDate>${parseDate(p.date).toUTCString()}</pubDate>` : ''}
-      <description>${escapeHtml(p.description || stripMarkdown(p.body, 200))}</description>
-    </item>`
-    )
-    .join('\n');
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
-  <channel>
-    <title>${escapeHtml(site.title)}</title>
-    <link>${base}/</link>
-    <atom:link href="${base}/rss.xml" rel="self" type="application/rss+xml"/>
-    <description>${escapeHtml(site.description || site.subtitle || '')}</description>
-    <language>zh-CN</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-${items}
-  </channel>
-</rss>`;
-}
-
-/* ------------------------------------------------------------
-   订阅页 /feed/
-   给人看的：说明怎么订阅、地址可复制、最近文章列表。
-   /rss.xml 本身只留给阅读器。
-   ------------------------------------------------------------ */
-function feedPage({ site, posts }) {
-  const base = (site.url || '').replace(/\/$/, '');
-  const feedUrl = base ? `${base}/rss.xml` : '/rss.xml';
-  const recent = posts.slice(0, 20);
-
-  const list = recent
-    .map((p) => {
-      const text = p.description || stripMarkdown(p.body, 90);
-      return `      <li>
-        <a href="/p/${encodeURIComponent(p.slug)}/">${escapeHtml(p.title)}</a>
-        <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>
-        ${text ? `<p>${escapeHtml(text)}</p>` : ''}
-      </li>`;
-    })
-    .join('\n');
-
-  const body = `  <section class="page-head">
-    <p class="page-eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span>RSS 订阅</p>
-    <h1 class="page-title" data-reveal style="--d:60ms">订阅这个博客</h1>
-    <p class="page-sub" data-reveal style="--d:120ms">把地址加进阅读器，有新文章会自动出现在你的列表里，不用每天来刷。</p>
-  </section>
-
-  <div class="feed-box" data-reveal style="--d:180ms">
-    <input class="feed-url" type="text" value="${escapeHtml(feedUrl)}" readonly aria-label="RSS 地址" spellcheck="false">
-    <button class="btn btn-copy" type="button" data-copy-text="${escapeHtml(feedUrl)}">复制地址</button>
-  </div>
-
-  <p class="feed-note" data-reveal style="--d:230ms">
-    常见阅读器：Feedly、Inoreader、NetNewsWire、Reeder、FreshRSS。
-    手机上没有的话，App Store 搜 <b>RSS 阅读器</b> 随便装一个，把上面的地址粘进去就行。
-  </p>
-
-  <h2 class="feed-h2" data-reveal>最近 ${recent.length} 篇</h2>
-  <ol class="feed-list" data-reveal>
-${list}
-  </ol>
-
-  <p class="feed-note feed-tip" data-reveal>
-    （那个地址本身是给软件读的文件，直接用浏览器打开会看到一串标签，这是正常的。要看文章就从这里点进去。）
-  </p>`;
-
-  return layout({
-    site,
-    title: 'RSS 订阅',
-    description: `订阅 ${site.title}，新文章自动推送`,
-    body,
-    canonical: '/feed/',
-  });
-}
-
 function sitemap({ site, posts, tags }) {
   const base = (site.url || '').replace(/\/$/, '');
-  const urls = [`${base}/`, `${base}/archive/`, `${base}/tags/`, `${base}/feed/`];
+  const urls = [`${base}/`, `${base}/archive/`, `${base}/tags/`];
   if (site.aboutEnabled) urls.push(`${base}/about/`);
   posts.forEach((p) =>
     urls.push([`${base}/p/${encodeURIComponent(p.slug)}/`, fmtDate(p.date)])
@@ -4218,7 +4169,7 @@ collections:
         widget: image
         required: false
         choose_url: true
-        hint: 显示在文章顶部的大图，可以留空。图片建议压到 300KB 以内
+        hint: 选一张图，会显示在首页列表和文章顶部。只在「资源」里上传不会自动出现，得在这里选一下
       - label: 自定义网址
         name: slug
         widget: string
@@ -4233,6 +4184,7 @@ collections:
       - label: 正文
         name: body
         widget: markdown
+        hint: 插图用工具栏的图片按钮，或直接把图片拖进正文框
 
   - name: pages
     label: 页面
@@ -4827,7 +4779,7 @@ async function main() {
   }));
   await write('search.json', JSON.stringify(searchIndex));
 
-  /* ---- 404 / RSS / sitemap / robots ---- */
+  /* ---- 404 / sitemap / robots ---- */
   await write(
     '404.html',
     layout({
@@ -4838,8 +4790,6 @@ async function main() {
       pageClass: 'is-404',
     })
   );
-  await write('feed/index.html', feedPage({ site, posts }));
-  await write('rss.xml', rssFeed({ site, posts }));
   await write('sitemap.xml', sitemap({ site, posts, tags }));
   await write('robots.txt', robotsTxt(site));
 
@@ -4888,7 +4838,7 @@ async function main() {
   const ms = Date.now() - t0;
   console.log(`✓ 构建完成：${posts.length} 篇文章 / ${tags.length} 个标签，用时 ${ms}ms`);
   if (!site.url) {
-    console.log('· 提示：content/site.json 里的 url 为空，RSS、sitemap 与分享卡片的链接不完整');
+    console.log('· 提示：content/site.json 里的 url 为空，sitemap 与分享卡片的链接不完整');
   }
   const heavy = await bigImages(path.join(ROOT, 'public', 'images'));
   if (heavy.length) {
