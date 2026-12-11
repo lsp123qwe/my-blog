@@ -1,0 +1,53 @@
+server {
+    listen ${PORT};
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    charset utf-8;
+    server_tokens off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 512;
+    gzip_proxied any;
+    gzip_types text/plain text/css text/xml application/javascript application/json application/xml image/svg+xml;
+
+    # 样式与图标：缓存一周
+    location /assets/ {
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800";
+        try_files $uri =404;
+    }
+
+    # 编辑后台
+    location /admin/ {
+        try_files $uri $uri/ =404;
+    }
+
+    # 后台的配置文件和页面不缓存，避免改了看不到效果
+    location = /admin/config.yml {
+        default_type text/yaml;
+        add_header Cache-Control "no-store, must-revalidate";
+    }
+
+    location = /admin/index.html {
+        add_header Cache-Control "no-store, must-revalidate";
+    }
+
+    # 后台脚本体积较大，让浏览器缓存
+    location ~ ^/admin/.*\.js$ {
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000";
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    error_page 404 /404.html;
+    location = /404.html {
+        internal;
+    }
+}

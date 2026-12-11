@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>写文章</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    html, body { margin: 0; height: 100%; background: #fdfcf9; }
+    #boot {
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #8d877d; font-size: 14px; letter-spacing: .03em;
+    }
+  </style>
+</head>
+<body>
+  <div id="boot">正在加载编辑器…</div>
+  <script src="./sveltia-cms.js"></script>
+  <script>
+    // 编辑器渲染完成后移除加载提示
+    setTimeout(function () {
+      var boot = document.getElementById('boot');
+      if (boot) boot.remove();
+    }, 1200);
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "my-blog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "零依赖静态博客，自带网页写作后台",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
