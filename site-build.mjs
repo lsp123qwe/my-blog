@@ -1124,8 +1124,8 @@ body.is-locked {
 /* 站点封面：桌面左文右图 */
 .hero.has-cover {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: clamp(1.8rem, 4vw, 3.2rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  gap: clamp(1.6rem, 3.2vw, 2.6rem);
   align-items: start;
   padding: 3.6rem 0 2.6rem;
 }
@@ -1136,6 +1136,9 @@ body.is-locked {
 
 .hero-figure {
   position: relative;
+  justify-self: end;
+  width: 100%;
+  max-width: 400px;
   margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
   border-radius: 3px;
@@ -1159,8 +1162,8 @@ html.can-anim .hero-figure {
 .hero-figure img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform: scale(1.07) translate3d(0, var(--py, 0px), 0);
+  object-fit: contain;
+  transform: translate3d(0, var(--py, 0px), 0);
   will-change: transform;
 }
 
@@ -1255,15 +1258,15 @@ html.can-anim .hero-figure {
 }
 
 .card-thumb img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform 0.7s var(--ease);
+  object-fit: contain;
+  transition: filter 0.5s var(--ease);
 }
 
 .post-card:hover .card-thumb img {
-  transform: scale(1.035);
-  filter: saturate(1.06) brightness(1.02);
+  filter: saturate(1.05) brightness(1.03);
 }
 
 /* 整张卡片都可点：标题里的链接用伪元素铺满卡片 */
@@ -2650,25 +2653,32 @@ html.theme-anim::view-transition-new(root) {
 
   .hero-figure {
     order: 2;
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    max-height: 420px;
+    justify-self: center;
+    width: auto;
+    height: min(460px, 58vh);
     border-radius: 3px;
   }
 }
 
 @media (max-width: 720px) {
-  /* 手机上缩略图放到卡片顶部，"阅读全文"才能回到右边缘 */
+  /* 手机上缩略图放右侧：通栏会把竖图裁成一条，
+     也会让长图一张占满一屏；右列按原比例显示，图是完整的 */
   .post-card.has-thumb {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 40%;
     gap: 0.95rem;
+    align-items: start;
   }
 
   .card-thumb {
-    order: -1;
+    order: 0;
     width: 100%;
-    aspect-ratio: 16 / 9;
     border-radius: 3px;
+  }
+
+  .hero-figure {
+    justify-self: stretch;
+    width: 100%;
+    height: auto;
   }
   body {
     font-size: 16px;
@@ -3765,9 +3775,9 @@ ${body}
 function homePage({ site, posts, tags }) {
   const latest = posts[0];
   const heroFigure = site.cover
-    ? `    <figure class="hero-figure">
+    ? `    <figure class="hero-figure"${site.coverW ? ` style="aspect-ratio:${site.coverW} / ${site.coverH}"` : ''}>
       <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08"
-           fetchpriority="high" decoding="async" width="1200" height="900">
+           fetchpriority="high" decoding="async"${site.coverW ? ` width="${site.coverW}" height="${site.coverH}"` : ' width="1200" height="900"'}>
     </figure>`
     : '';
 
@@ -3787,8 +3797,9 @@ ${heroFigure}
           const tagHtml = (p.tagLinks || [])
             .map((t) => `<a class="tag" href="/tags/${encodeURIComponent(t.slug)}/">${escapeHtml(t.name)}</a>`)
             .join('');
+          const ar = p.coverW && p.coverH ? ` style="aspect-ratio:${p.coverW} / ${p.coverH}"` : '';
           const thumb = p.cover
-            ? `<span class="card-thumb"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></span>`
+            ? `<span class="card-thumb"${ar}><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></span>`
             : '';
           const lead = idx === 0 ? ' post-card--lead' : '';
           const mins = p.minutes >= 3 ? `<span class="card-dot" aria-hidden="true"></span><span>${p.minutes} 分钟</span>` : '';
@@ -3865,7 +3876,7 @@ ${related
       <h1 class="post-title" data-reveal style="--d:60ms">${escapeHtml(post.title)}</h1>
       ${tagHtml ? `<div class="post-tags" data-reveal style="--d:120ms">${tagHtml}</div>` : ''}
     </header>
-    ${post.cover ? `<figure class="post-cover" data-reveal style="--d:160ms"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}" loading="eager" fetchpriority="high" data-zoom></figure>` : ''}
+    ${post.cover ? `<figure class="post-cover" data-reveal style="--d:160ms${post.coverW ? `;aspect-ratio:${post.coverW} / ${post.coverH}` : ''}"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}" loading="eager" fetchpriority="high" data-zoom></figure>` : ''}
     <div class="post-grid">
       <div class="post-body">
 ${html}
@@ -4492,6 +4503,59 @@ async function readJson(p, fallback) {
   }
 }
 
+/* ---------------- 图片尺寸 ----------------
+   缩略图如果一律按 4:3 或 16:9 裁，竖图就只剩中间一条。
+   这里读出真实宽高，交给模板写进 aspect-ratio，图片就能完整显示。 */
+function imageSize(buf) {
+  try {
+    if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
+      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+    }
+    if (buf.length > 10 && buf.slice(0, 3).toString() === 'GIF') {
+      return { w: buf.readUInt16LE(6), h: buf.readUInt16LE(8) };
+    }
+    if (buf.length > 30 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') {
+      const fmt = buf.slice(12, 16).toString();
+      if (fmt === 'VP8X') return { w: buf.readUIntLE(24, 3) + 1, h: buf.readUIntLE(27, 3) + 1 };
+      if (fmt === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+      if (fmt === 'VP8L') {
+        const b = buf.readUInt32LE(21);
+        return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
+      }
+    }
+    if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i < buf.length - 9) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        const m = buf[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+          return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+        }
+        if (m === 0xd8 || m === 0xd9 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) { i += 2; continue; }
+        i += 2 + buf.readUInt16BE(i + 2);
+      }
+    }
+  } catch (e) {
+    /* 读不出来就算了，模板会退回 4:3 */
+  }
+  return null;
+}
+
+async function withSize(target, key) {
+  if (!target || !target[key] || !String(target[key]).startsWith('/')) return;
+  const full = path.join(ROOT, 'public', String(target[key]).replace(/^\//, ''));
+  if (!existsSync(full)) return;
+  try {
+    const dim = imageSize(await readFile(full));
+    if (dim && dim.w > 0 && dim.h > 0) {
+      target[key + 'W'] = dim.w;
+      target[key + 'H'] = dim.h;
+    }
+  } catch (e) {
+    /* 忽略 */
+  }
+}
+
 /* ---------------- 内容读取 ---------------- */
 
 async function readPosts() {
@@ -4609,12 +4673,15 @@ async function main() {
     if (!existsSync(path.join(ROOT, 'public', p.cover.replace(/^\//, '')))) {
       missing.push(`${p.title} → ${p.cover}`);
       p.cover = '';
+      continue;
     }
+    await withSize(p, 'cover');
   }
   if (site.cover && site.cover.startsWith('/') &&
       !existsSync(path.join(ROOT, 'public', site.cover.replace(/^\//, '')))) {
     site.cover = '';
   }
+  await withSize(site, 'cover');
   if (missing.length) {
     console.log(`· 提示：${missing.length} 篇文章的封面图找不到，已跳过：`);
     missing.slice(0, 5).forEach((m) => console.log(`    ${m}`));
