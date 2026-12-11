@@ -1308,6 +1308,10 @@ html.can-anim .hero-figure {
   line-height: 1.42;
 }
 
+.post-card--lead.has-thumb {
+  grid-template-columns: minmax(0, 1fr) 184px;
+}
+
 .post-card--lead .card-excerpt {
   -webkit-line-clamp: 3;
   font-size: 0.975rem;
