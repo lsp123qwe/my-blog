@@ -871,20 +871,6 @@ button {
   color: inherit;
 }
 
-/* 纸张噪点 */
-.grain {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0.022;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-[data-theme='dark'] .grain {
-  opacity: 0.035;
-}
-
 /* ============================================================
    阅读进度条
    ============================================================ */
@@ -943,6 +929,11 @@ button {
   display: flex;
   align-items: center;
   gap: 20px;
+  transition: height 0.4s var(--ease);
+}
+
+.site-header.is-stuck .header-inner {
+  height: 54px;
 }
 
 .brand {
@@ -960,19 +951,7 @@ button {
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 0 rgba(168, 83, 47, 0.5);
-  animation: dotPulse 3.4s var(--ease) infinite;
   flex-shrink: 0;
-}
-
-@keyframes dotPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(168, 83, 47, 0.35);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(168, 83, 47, 0);
-  }
 }
 
 .brand-text {
@@ -1012,27 +991,28 @@ button {
   font-weight: 550;
 }
 
-.nav a.is-active::after {
+.nav a::after {
   content: '';
   position: absolute;
   left: 11px;
   right: 11px;
-  bottom: 1px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: var(--accent);
-  animation: navIn 0.45s var(--ease);
+  bottom: -1px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.32s var(--ease), background 0.32s var(--ease);
+  opacity: 0.45;
 }
 
-@keyframes navIn {
-  from {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
+.nav a:hover::after {
+  transform: scaleX(1);
+}
+
+.nav a.is-active::after {
+  transform: scaleX(1);
+  background: var(--accent);
+  opacity: 1;
 }
 
 .actions {
@@ -1138,16 +1118,16 @@ body.is-locked {
    ============================================================ */
 .hero {
   position: relative;
-  padding: 5.5rem 0 3.4rem;
+  padding: 4.6rem 0 2.6rem;
 }
 
 /* 站点封面：桌面左文右图 */
 .hero.has-cover {
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-  gap: clamp(2rem, 4.5vw, 4rem);
-  align-items: center;
-  padding: 4.4rem 0 3rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(1.8rem, 4vw, 3.2rem);
+  align-items: start;
+  padding: 3.6rem 0 2.6rem;
 }
 
 .hero-body {
@@ -1156,13 +1136,14 @@ body.is-locked {
 
 .hero-figure {
   position: relative;
-  margin: 0;
+  margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
-  border-radius: 18px;
+  border-radius: 3px;
   overflow: hidden;
   background: var(--bg-soft);
-  box-shadow: var(--shadow-md);
-  clip-path: inset(0 0 100% 0 round 18px);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  clip-path: inset(0 0 100% 0 round 3px);
 }
 
 html.can-anim .hero-figure {
@@ -1171,7 +1152,7 @@ html.can-anim .hero-figure {
 
 @keyframes figureIn {
   to {
-    clip-path: inset(0 0 0 0 round 18px);
+    clip-path: inset(0 0 0 0 round 3px);
   }
 }
 
@@ -1183,61 +1164,21 @@ html.can-anim .hero-figure {
   will-change: transform;
 }
 
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -18%;
-  left: -16%;
-  width: 132%;
-  height: 380px;
-  pointer-events: none;
-  background: radial-gradient(
-    48% 52% at 34% 34%,
-    rgba(168, 83, 47, 0.2),
-    rgba(168, 83, 47, 0) 70%
-  );
-  filter: blur(18px);
-}
-
-[data-theme='dark'] .hero::before {
-  background: radial-gradient(
-    48% 52% at 34% 34%,
-    rgba(226, 148, 106, 0.16),
-    rgba(226, 148, 106, 0) 70%
-  );
-}
-
-.hero > * {
-  position: relative;
-}
-
 .hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.pulse {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: dotPulse 2.6s var(--ease) infinite;
-}
-
 .hero-title {
-  margin: 1rem 0 0;
+  margin: 0.85rem 0 0;
   font-family: var(--font-serif);
-  font-size: clamp(2.1rem, 6.4vw, 3.15rem);
+  font-size: clamp(1.95rem, 5.6vw, 2.7rem);
   font-weight: 700;
-  line-height: 1.22;
-  letter-spacing: -0.02em;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
 }
 
 .hero-sub {
@@ -1246,39 +1187,6 @@ html.can-anim .hero-figure {
   font-size: 1.02rem;
   line-height: 1.8;
   color: var(--muted);
-}
-
-.hero-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 1.9rem;
-  font-size: 0.83rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-meta b {
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.hero-meta .sep {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--muted);
-  opacity: 0.45;
-}
-
-.hero-rss {
-  color: var(--accent);
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.25s var(--ease);
-}
-
-.hero-rss:hover {
-  border-bottom-color: var(--accent);
 }
 
 /* ============================================================
@@ -1317,15 +1225,14 @@ html.can-anim .hero-figure {
 }
 
 .post-card {
-  padding: 1.6rem 0.4rem 1.55rem 0;
-  transition: padding-left 0.45s var(--ease), background 0.4s var(--ease);
+  padding: 1.55rem 0.2rem 1.5rem 0;
 }
 
 /* 有封面的卡片：左文右图 */
 .post-card.has-thumb {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px;
-  gap: 1.6rem;
+  grid-template-columns: minmax(0, 1fr) 146px;
+  gap: 1.75rem;
   align-items: center;
 }
 
@@ -1340,9 +1247,11 @@ html.can-anim .hero-figure {
   position: relative;
   z-index: 1;
   aspect-ratio: 4 / 3;
-  border-radius: 12px;
+  border-radius: 3px;
   overflow: hidden;
   background: var(--bg-soft);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 .card-thumb img {
@@ -1353,11 +1262,8 @@ html.can-anim .hero-figure {
 }
 
 .post-card:hover .card-thumb img {
-  transform: scale(1.06);
-}
-
-.post-card:hover {
-  padding-left: 0.85rem;
+  transform: scale(1.035);
+  filter: saturate(1.06) brightness(1.02);
 }
 
 /* 整张卡片都可点：标题里的链接用伪元素铺满卡片 */
@@ -1368,8 +1274,7 @@ html.can-anim .hero-figure {
 }
 
 /* 标签要盖在伪元素上面，才能单独点 */
-.card-tags a,
-.card-arrow {
+.card-tags a {
   position: relative;
   z-index: 2;
 }
@@ -1392,17 +1297,43 @@ html.can-anim .hero-figure {
   opacity: 0.5;
 }
 
+/* 最新一篇：字号与留白都更大，避免一眼看过去全是同一个模子 */
+.post-card--lead {
+  padding-top: 2.1rem;
+  padding-bottom: 2rem;
+}
+
+.post-card--lead .card-title {
+  font-size: 1.55rem;
+  line-height: 1.42;
+}
+
+.post-card--lead .card-excerpt {
+  -webkit-line-clamp: 3;
+  font-size: 0.975rem;
+}
+
 .card-title {
-  margin: 0.55rem 0 0;
+  margin: 0.5rem 0 0;
   font-family: var(--font-serif);
-  font-size: 1.32rem;
+  font-size: 1.28rem;
   font-weight: 650;
   line-height: 1.5;
   letter-spacing: -0.012em;
-  transition: color 0.3s var(--ease);
 }
 
-.post-card:hover .card-title {
+.card-title a {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 1px;
+  transition: background-size 0.42s var(--ease), color 0.28s var(--ease);
+  padding-bottom: 3px;
+}
+
+.post-card:hover .card-title a,
+.card-title a:focus-visible {
+  background-size: 100% 1px;
   color: var(--accent);
 }
 
@@ -1420,9 +1351,8 @@ html.can-anim .hero-figure {
 .card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 14px;
-  margin-top: 0.8rem;
+  margin-top: 0.75rem;
 }
 
 .card-tags {
@@ -1436,38 +1366,24 @@ html.can-anim .hero-figure {
   display: inline-block;
   flex: 0 0 auto;
   align-self: center;
-  font-size: 0.715rem;
-  line-height: 1.35;
-  padding: 5px 10px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--muted);
   letter-spacing: 0.02em;
   white-space: nowrap;
-  transition: transform 0.25s var(--ease), background 0.25s var(--ease);
+  border-bottom: 1px solid transparent;
+  transition: color 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+
+.tag::before {
+  content: '#';
+  opacity: 0.55;
+  margin-right: 1px;
 }
 
 .tag:hover {
-  transform: translateY(-1px);
-  background: var(--accent);
-  color: #fff;
-}
-
-.card-arrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
-  font-size: 0.8rem;
   color: var(--accent);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition: opacity 0.4s var(--ease), transform 0.4s var(--ease);
-}
-
-.post-card:hover .card-arrow {
-  opacity: 1;
-  transform: none;
+  border-bottom-color: var(--accent);
 }
 
 .empty {
@@ -1602,36 +1518,39 @@ html.can-anim .hero-figure {
 /* 标签云 */
 .tag-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 11px;
-  padding-bottom: 5rem;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  padding-bottom: 4rem;
 }
 
 .tag-card {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
-  gap: 9px;
-  padding: 0.72rem 1.15rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  transition: transform 0.35s var(--ease), border-color 0.35s var(--ease),
-    box-shadow 0.35s var(--ease), background 0.35s var(--ease);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  transition: color 0.25s var(--ease);
 }
 
 .tag-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-md);
+  color: var(--accent);
 }
 
 .tag-name {
-  font-size: 0.98rem;
-  font-weight: 550;
+  font-size: 1.02rem;
+  font-weight: 500;
+}
+
+.tag-name::before {
+  content: '#';
+  color: var(--muted);
+  margin-right: 2px;
 }
 
 .tag-count {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1731,7 +1650,7 @@ html.can-anim .hero-figure {
 }
 
 .post-header {
-  margin-bottom: 2.6rem;
+  margin-bottom: 2.2rem;
 }
 
 .post-meta {
@@ -1763,9 +1682,10 @@ html.can-anim .hero-figure {
 
 .post-cover {
   margin: 0 0 2.6rem;
-  border-radius: var(--radius);
+  border-radius: 3px;
   overflow: hidden;
-  box-shadow: var(--shadow-md);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 .post-cover img {
@@ -1892,7 +1812,7 @@ html.can-anim .hero-figure {
   margin: 1.9em 0;
   padding: 0.85em 1.2em 0.85em 1.35em;
   background: var(--bg-soft);
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 3px 3px 0;
   color: var(--muted);
   font-size: 0.985em;
 }
@@ -1960,7 +1880,7 @@ img.is-loaded {
 .code-block {
   position: relative;
   margin: 1.9em 0;
-  border-radius: 14px;
+  border-radius: 6px;
   background: var(--code-bg);
   border: 1px solid var(--line);
   overflow: hidden;
@@ -2043,7 +1963,7 @@ img.is-loaded {
   margin: 1.9em 0;
   overflow-x: auto;
   border: 1px solid var(--line-2);
-  border-radius: 14px;
+  border-radius: 4px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -2187,7 +2107,7 @@ img.is-loaded {
   gap: 5px;
   padding: 1rem 1.15rem;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--surface);
   transition: transform 0.35s var(--ease), border-color 0.35s var(--ease),
     box-shadow 0.35s var(--ease);
@@ -2266,7 +2186,7 @@ img.is-loaded {
 }
 
 .notfound {
-  padding: 3rem 0;
+  padding: 4.5rem 0 3rem;
 }
 
 .nf-code {
@@ -2295,7 +2215,7 @@ img.is-loaded {
 .btn {
   display: inline-block;
   padding: 0.6rem 1.25rem;
-  border-radius: 11px;
+  border-radius: 4px;
   background: var(--accent);
   color: #fff;
   font-size: 0.88rem;
@@ -2351,27 +2271,6 @@ img.is-loaded {
   margin: 0;
   font-size: 0.83rem;
   color: var(--fg-soft);
-}
-
-.footer-sub {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.footer-sub .fdot {
-  margin: 0 7px;
-  opacity: 0.5;
-}
-
-.footer-sub a {
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.25s var(--ease), color 0.25s var(--ease);
-}
-
-.footer-sub a:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
 }
 
 /* ============================================================
@@ -2609,6 +2508,15 @@ img.is-loaded {
   pointer-events: auto;
 }
 
+.lightbox img {
+  transform: scale(0.965);
+  transition: transform 0.45s var(--ease);
+}
+
+.lightbox.is-on img {
+  transform: none;
+}
+
 .lightbox-close {
   position: absolute;
   top: 14px;
@@ -2632,6 +2540,7 @@ img.is-loaded {
 }
 
 .lightbox img {
+  border-radius: 2px;
   max-width: 100%;
   max-height: 88vh;
   border-radius: 10px;
@@ -2737,8 +2646,10 @@ html.theme-anim::view-transition-new(root) {
 
   .hero-figure {
     order: 2;
+    width: 100%;
     aspect-ratio: 16 / 10;
-    border-radius: 14px;
+    max-height: 420px;
+    border-radius: 3px;
   }
 }
 
@@ -2753,7 +2664,7 @@ html.theme-anim::view-transition-new(root) {
     order: -1;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 12px;
+    border-radius: 3px;
   }
   body {
     font-size: 16px;
@@ -2791,26 +2702,12 @@ html.theme-anim::view-transition-new(root) {
     padding: 3.4rem 0 2.6rem;
   }
 
-  .hero-meta {
-    margin-top: 1.5rem;
-  }
-
   .post-card {
     padding: 1.5rem 0;
   }
 
-  .post-card:hover {
-    padding-left: 0;
-  }
-
   .card-title {
     font-size: 1.16rem;
-  }
-
-  .card-arrow {
-    opacity: 1;
-    transform: none;
-    margin-top: 0.8rem;
   }
 
   .post {
@@ -2826,7 +2723,7 @@ html.theme-anim::view-transition-new(root) {
   }
 
   .code-block {
-    border-radius: 12px;
+    border-radius: 6px;
     margin-left: -20px;
     margin-right: -20px;
     border-left: none;
@@ -2899,19 +2796,21 @@ html.theme-anim::view-transition-new(root) {
   .nav {
     order: 3;
     width: 100%;
-    height: 38px;
+    height: 40px;
     margin-left: 0;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 26px;
   }
 
   .nav a {
-    padding: 8px 10px;
+    padding: 9px 0;
+    font-size: 0.86rem;
   }
 
-  .nav a.is-active::after {
-    left: 10px;
-    right: 10px;
-    bottom: 4px;
+  .nav a::after {
+    left: 0;
+    right: 0;
+    bottom: 3px;
   }
 }
 
@@ -2965,9 +2864,6 @@ html.theme-anim::view-transition-new(root) {
 .tag:active {
   transform: translateY(0) scale(0.94);
 }
-.tag-card:active {
-  transform: translateY(-1px) scale(0.975);
-}
 .post-nav a:active {
   transform: translateY(0) scale(0.975);
 }
@@ -2996,7 +2892,6 @@ html.theme-anim::view-transition-new(root) {
 
 /* 按下瞬间的凹陷阴影，模拟实体按键的行程 */
 .btn:active,
-.tag-card:active,
 .post-nav a:active,
 .copy-link:active,
 .copy-btn:active,
@@ -3006,8 +2901,7 @@ html.theme-anim::view-transition-new(root) {
 
 /* 列表项：按下时被指尖推开一点 */
 .post-card {
-  transition: padding-left 0.45s var(--ease), background-color 0.4s var(--ease),
-    transform 0.42s var(--spring);
+  transition: background-color 0.4s var(--ease), transform 0.42s var(--spring);
 }
 
 .post-card:active {
@@ -3108,6 +3002,93 @@ button {
 }
 
 /* ============================================================
+   页面级动效
+   ============================================================ */
+/* 跨页跳转：浏览器原生 View Transition，淡出接淡入，不闪白 */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: vtOut 0.16s ease both;
+}
+
+::view-transition-new(root) {
+  animation: vtIn 0.34s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@keyframes vtOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vtIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* 搜索结果落位 */
+@keyframes hitIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 进入：内容落定，不是整块淡入 */
+@keyframes pageRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+main {
+  animation: pageRise 0.6s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+/* 图片显影：只在脚本接管后生效，脚本不在也不会有空白图 */
+.js .card-thumb img,
+.js .post-cover img {
+  opacity: 0;
+}
+
+.js .card-thumb img.is-loaded,
+.js .post-cover img.is-loaded {
+  opacity: 1;
+}
+
+/* 悬停时缩略图外的边框退场，让画面本身浮起来 */
+.post-card:hover .card-thumb,
+a:hover > .card-thumb {
+  outline-color: transparent;
+}
+
+/* 归档 / 标签的整行条目：右侧箭头跟着划进来 */
+.line-item .line-more {
+  transition: opacity 0.3s var(--ease), transform 0.35s var(--ease);
+  opacity: 0;
+  transform: translateX(-5px);
+}
+
+.line-item:hover .line-more,
+.line-item:focus-visible .line-more {
+  opacity: 1;
+  transform: none;
+}
+
+/* ============================================================
    无障碍与降级
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -3142,7 +3123,6 @@ button {
   .to-top,
   .toc,
   .progress-bar,
-  .grain,
   .copy-btn {
     display: none !important;
   }
@@ -3172,6 +3152,8 @@ const ASSET_VER = createHash('sha1')
 function SITE_CLIENT() {
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* 图片显影等效果依赖这一行；写在这里，脚本没跑就不会有空白图 */
+  root.classList.add('js');
   var canVT = typeof document.startViewTransition === 'function';
 
   /* iOS Safari 只在文档有 touch 监听时才给 :active 上样式，否则按压反馈全失效 */
@@ -3285,12 +3267,12 @@ function SITE_CLIENT() {
       { rootMargin: '0px 0px -6% 0px', threshold: 0.05 }
     );
     for (var j = 0; j < items.length; j++) io.observe(items[j]);
-    // 兜底：3 秒后仍未显示的，直接显示
+    // 兜底：1.4 秒后仍未显示的，直接显示（避免任何情况下出现空白段）
     setTimeout(function () {
       for (var k = 0; k < items.length; k++) {
         if (!items[k].classList.contains('is-in')) settle(items[k]);
       }
-    }, 3000);
+    }, 1400);
   })();
 
   /* ---- 目录高亮 ---- */
@@ -3492,6 +3474,12 @@ function SITE_CLIENT() {
         })
         .join('');
       items = Array.prototype.slice.call(list.querySelectorAll('.search-hit'));
+      // 结果逐条落位，比一坨同时出现更容易扫读
+      if (!reduce) {
+        Array.prototype.forEach.call(items, function (el, i) {
+          el.style.animation = 'hitIn .34s cubic-bezier(0.22,0.8,0.3,1) ' + Math.min(i * 22, 180) + 'ms both';
+        });
+      }
     };
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-search]'), function (b) {
@@ -3706,7 +3694,6 @@ ${ld}
 </head>
 <body class="${pageClass}">
 <a class="skip-link" href="#main">跳到正文</a>
-<div class="grain" aria-hidden="true"></div>
 ${showProgress ? '<div class="progress-bar" aria-hidden="true"><i></i></div>' : ''}
 
 <header class="site-header">
@@ -3782,17 +3769,9 @@ function homePage({ site, posts, tags }) {
 
   const hero = `  <section class="hero${site.cover ? ' has-cover' : ''}">
     <div class="hero-body">
-      <p class="hero-eyebrow" data-reveal style="--d:0ms">
-        <span class="pulse" aria-hidden="true"></span>
-        ${latest ? `最近更新 · ${longDate(latest.date)}` : '等待第一篇'}
-      </p>
+      <p class="hero-eyebrow" data-reveal style="--d:0ms">${latest ? longDate(latest.date) : '还没有文章'}</p>
       <h1 class="hero-title" data-reveal style="--d:70ms">${escapeHtml(site.title)}</h1>
       ${site.subtitle ? `<p class="hero-sub" data-reveal style="--d:140ms">${escapeHtml(site.subtitle)}</p>` : ''}
-      <div class="hero-meta" data-reveal style="--d:210ms">
-        <span><b data-count="${posts.length}">0</b> 篇文章</span>
-        <span class="sep"></span>
-        <span><b data-count="${tags.length}">0</b> 个标签</span>
-      </div>
     </div>
 ${heroFigure}
   </section>`;
@@ -3807,21 +3786,16 @@ ${heroFigure}
           const thumb = p.cover
             ? `<span class="card-thumb"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></span>`
             : '';
-          return `    <article class="post-card${thumb ? ' has-thumb' : ''}" data-reveal style="--d:${Math.min(idx * 60, 360)}ms">
+          const lead = idx === 0 ? ' post-card--lead' : '';
+          const mins = p.minutes >= 3 ? `<span class="card-dot" aria-hidden="true"></span><span>${p.minutes} 分钟</span>` : '';
+          return `    <article class="post-card${thumb ? ' has-thumb' : ''}${lead}" data-reveal style="--d:${Math.min(idx * 60, 360)}ms">
       <div class="card-main">
         <div class="card-top">
-          <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>
-          <span class="card-dot" aria-hidden="true"></span>
-          <span>${p.minutes} 分钟</span>
+          <time datetime="${fmtDate(p.date)}">${longDate(p.date)}</time>${mins}
         </div>
         <h2 class="card-title"><a href="/p/${encodeURIComponent(p.slug)}/">${escapeHtml(p.title)}</a></h2>
         ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
-        <div class="card-foot">
-          ${tagHtml ? `<div class="card-tags">${tagHtml}</div>` : '<span></span>'}
-          <span class="card-arrow" aria-hidden="true">阅读全文
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M5 12h13m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </span>
-        </div>
+        ${tagHtml ? `<div class="card-foot"><div class="card-tags">${tagHtml}</div></div>` : ''}
       </div>
       ${thumb}
     </article>`;
@@ -3882,9 +3856,7 @@ ${related
   return `  <article class="post">
     <header class="post-header">
       <div class="post-meta" data-reveal style="--d:0ms">
-        <time datetime="${fmtDate(post.date)}">${longDate(post.date)}</time>
-        <span class="card-dot" aria-hidden="true"></span>
-        <span>${post.minutes} 分钟读完</span>
+        <time datetime="${fmtDate(post.date)}">${longDate(post.date)}</time>${post.minutes >= 3 ? `<span class="card-dot" aria-hidden="true"></span><span>${post.minutes} 分钟读完</span>` : ''}
       </div>
       <h1 class="post-title" data-reveal style="--d:60ms">${escapeHtml(post.title)}</h1>
       ${tagHtml ? `<div class="post-tags" data-reveal style="--d:120ms">${tagHtml}</div>` : ''}
@@ -3999,8 +3971,8 @@ ${body || '  <p class="empty">还没有文章。</p>'}`;
 function notFoundPage() {
   return `  <section class="notfound">
     <p class="nf-code" data-reveal>404</p>
-    <h1 class="nf-title" data-reveal style="--d:80ms">这页走丢了</h1>
-    <p class="nf-text" data-reveal style="--d:160ms">地址可能写错，或者文章已经被删掉。</p>
+    <h1 class="nf-title" data-reveal style="--d:80ms">没有这个页面</h1>
+    <p class="nf-text" data-reveal style="--d:160ms">链接可能失效了，或者文章已经删掉。</p>
     <p class="nf-actions" data-reveal style="--d:240ms">
       <a class="btn" href="/">回到首页</a>
       <button class="btn btn-ghost" type="button" data-search>搜索一下</button>
@@ -4100,10 +4072,31 @@ function adminHtml(cmsVer) {
         if (tip) tip.textContent = '网络似乎有点慢，再等一会儿…';
       }
     }, 12000);
+    // 首次进后台提示一次删除入口，之后不再打扰
+    window.__cmsTip = function () {
+      try {
+        if (localStorage.getItem('cms-tip-del')) return;
+        localStorage.setItem('cms-tip-del', '1');
+      } catch (e) {
+        return;
+      }
+      var d = document.createElement('div');
+      d.textContent = '删除文章：点开文章，右上角 ⋯ → Delete';
+      d.style.cssText =
+        'position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:9999;' +
+        'background:#1a1a18;color:#fbfaf7;font:13px/1.6 -apple-system,"PingFang SC",sans-serif;' +
+        'padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .3s;max-width:88vw;text-align:center';
+      document.body.appendChild(d);
+      requestAnimationFrame(function () { d.style.opacity = '1'; });
+      setTimeout(function () {
+        d.style.opacity = '0';
+        setTimeout(function () { d.remove(); }, 400);
+      }, 7000);
+    };
   })();
 </script>
 <script src="./sveltia-cms.js?v=${cmsVer}"
-  onload="setTimeout(function(){var b=document.getElementById('boot');if(b)b.remove();},1600)"
+  onload="setTimeout(function(){var b=document.getElementById('boot');if(b)b.remove();if(window.__cmsTip)setTimeout(window.__cmsTip,1800);},1600)"
   onerror="window.__cmsBoot && window.__cmsBoot('编辑器加载失败')"></script>
 <noscript><p style="text-align:center;padding:40px 20px">需要开启 JavaScript 才能使用写作后台。</p></noscript>
 </body>
@@ -4138,6 +4131,8 @@ collections:
     extension: md
     format: frontmatter
     create: true
+    delete: true
+    description: 点开一篇文章，右上角「⋯」里有 Delete——那是真的删文件，不是隐藏。
     slug: '{{year}}-{{month}}-{{day}}-{{slug}}'
     identifier_field: title
     summary: '{{title}}'
