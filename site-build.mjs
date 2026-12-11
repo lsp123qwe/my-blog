@@ -1137,16 +1137,15 @@ body.is-locked {
 .hero-figure {
   position: relative;
   justify-self: end;
-  width: 100%;
-  max-width: 400px;
+  width: auto;
+  max-width: 100%;
+  height: min(470px, 50vh);
   margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
-  border-radius: 3px;
+  border-radius: 2px;
   overflow: hidden;
   background: var(--bg-soft);
-  outline: 1px solid var(--line);
-  outline-offset: -1px;
-  clip-path: inset(0 0 100% 0 round 3px);
+  clip-path: inset(0 0 100% 0 round 2px);
 }
 
 html.can-anim .hero-figure {
@@ -1155,7 +1154,7 @@ html.can-anim .hero-figure {
 
 @keyframes figureIn {
   to {
-    clip-path: inset(0 0 0 0 round 3px);
+    clip-path: inset(0 0 0 0 round 2px);
   }
 }
 
@@ -1163,6 +1162,7 @@ html.can-anim .hero-figure {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  cursor: zoom-in;
   transform: translate3d(0, var(--py, 0px), 0);
   will-change: transform;
 }
@@ -1199,6 +1199,11 @@ html.can-anim .hero-figure {
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--line);
+}
+
+/* 有首屏封面时，列表顶线离图太近，会被当成图片的边框 */
+.hero.has-cover + .post-list {
+  border-top: 0;
 }
 
 .post-card {
@@ -1253,8 +1258,6 @@ html.can-anim .hero-figure {
   border-radius: 3px;
   overflow: hidden;
   background: var(--bg-soft);
-  outline: 1px solid var(--line);
-  outline-offset: -1px;
 }
 
 .card-thumb img {
@@ -1691,8 +1694,6 @@ html.can-anim .hero-figure {
   margin: 0 0 2.6rem;
   border-radius: 3px;
   overflow: hidden;
-  outline: 1px solid var(--line);
-  outline-offset: -1px;
 }
 
 .post-cover img {
@@ -2655,8 +2656,8 @@ html.theme-anim::view-transition-new(root) {
     order: 2;
     justify-self: center;
     width: auto;
-    height: min(460px, 58vh);
-    border-radius: 3px;
+    height: min(380px, 46vh);
+    border-radius: 2px;
   }
 }
 
@@ -2676,9 +2677,9 @@ html.theme-anim::view-transition-new(root) {
   }
 
   .hero-figure {
-    justify-self: stretch;
-    width: 100%;
-    height: auto;
+    justify-self: center;
+    width: auto;
+    height: min(330px, 40vh);
   }
   body {
     font-size: 16px;
@@ -3776,7 +3777,7 @@ function homePage({ site, posts, tags }) {
   const latest = posts[0];
   const heroFigure = site.cover
     ? `    <figure class="hero-figure"${site.coverW ? ` style="aspect-ratio:${site.coverW} / ${site.coverH}"` : ''}>
-      <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08"
+      <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08" data-zoom
            fetchpriority="high" decoding="async"${site.coverW ? ` width="${site.coverW}" height="${site.coverH}"` : ' width="1200" height="900"'}>
     </figure>`
     : '';
