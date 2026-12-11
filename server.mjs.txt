@@ -1,0 +1,137 @@
+// 静态站点服务器 —— 零依赖，不需要任何目录写权限
+// 用法：node build.mjs && node server.mjs
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import path from 'node:path';
+
+const DIST = path.join(process.cwd(), 'dist');
+const PORT = Number(process.env.PORT) || 8080;
+const HOST = '0.0.0.0';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
+  '.yaml': 'text/yaml; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+
+const COMPRESSIBLE = /^(text\/|application\/(json|javascript|xml)|image\/svg)/;
+
+// 首次访问时读盘并压缩，之后走内存
+const cache = new Map();
+
+async function load(file) {
+  const hit = cache.get(file);
+  if (hit) return hit;
+
+  const buf = await readFile(file);
+  const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const entry = { buf, type, gz: null };
+
+  if (COMPRESSIBLE.test(type) && buf.length > 1024) {
+    entry.gz = gzipSync(buf, { level: 6 });
+  }
+  if (cache.size < 800) cache.set(file, entry);
+  return entry;
+}
+
+async function resolveFile(urlPath) {
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath.split('?')[0].split('#')[0]);
+  } catch {
+    return null;
+  }
+  if (rel.endsWith('/')) rel += 'index.html';
+
+  const file = path.join(DIST, rel);
+  if (file !== DIST && !file.startsWith(DIST + path.sep)) return null;
+
+  try {
+    const s = await stat(file);
+    return s.isDirectory() ? path.join(file, 'index.html') : file;
+  } catch {
+    return null;
+  }
+}
+
+const server = createServer(async (req, res) => {
+  const isHead = req.method === 'HEAD';
+
+  let entry = null;
+  const file = await resolveFile(req.url || '/');
+  if (file) {
+    try {
+      entry = await load(file);
+    } catch {
+      entry = null;
+    }
+  }
+
+  if (!entry) {
+    let body = Buffer.from('404 Not Found');
+    try {
+      body = await readFile(path.join(DIST, '404.html'));
+    } catch {}
+    res.writeHead(404, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': body.length,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(isHead ? undefined : body);
+    return;
+  }
+
+  const accept = String(req.headers['accept-encoding'] || '');
+  const useGzip = Boolean(entry.gz) && /\bgzip\b/i.test(accept);
+  const body = useGzip ? entry.gz : entry.buf;
+
+  const headers = {
+    'Content-Type': entry.type,
+    'Content-Length': body.length,
+    'X-Content-Type-Options': 'nosniff',
+    'Vary': 'Accept-Encoding',
+  };
+
+  if (useGzip) headers['Content-Encoding'] = 'gzip';
+
+  if (entry.type.startsWith('text/yaml') || entry.type.startsWith('text/markdown')) {
+    headers['Cache-Control'] = 'no-store, must-revalidate';
+  } else if (/^(image\/|font\/)/.test(entry.type)) {
+    headers['Cache-Control'] = 'public, max-age=604800';
+  } else if (entry.type.startsWith('text/css') || entry.type.includes('javascript')) {
+    headers['Cache-Control'] = 'public, max-age=86400';
+  } else {
+    headers['Cache-Control'] = 'no-cache';
+  }
+
+  res.writeHead(200, headers);
+  res.end(isHead ? undefined : body);
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`服务已启动：http://${HOST}:${PORT}`);
+});
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000);
+  });
+}
