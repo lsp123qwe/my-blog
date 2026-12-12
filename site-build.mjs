@@ -1272,9 +1272,15 @@ html.can-anim .hero-figure {
   position: relative;
   z-index: 1;
   aspect-ratio: 4 / 3;
+  /* 竖图缩略图限高，卡片高度不会被一张长图带跑 */
+  max-height: 168px;
   border-radius: 3px;
   overflow: hidden;
   background: var(--bg-soft);
+}
+
+.card-thumb.is-portrait {
+  aspect-ratio: 3 / 4;
 }
 
 .card-thumb img {
@@ -1871,18 +1877,20 @@ img.is-loaded {
 
 .post-body img {
   max-width: 100%;
+  /* 竖长图不占满好几屏，点开再看大图 */
+  max-height: 78vh;
+  max-height: 78svh;
   height: auto;
-  border-radius: 14px;
-  margin: 2em 0;
+  width: auto;
+  border-radius: 2px;
+  margin: 2em auto;
   display: block;
   cursor: zoom-in;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
+  transition: transform 0.4s var(--ease);
 }
 
 .post-body img:hover {
-  transform: scale(1.008);
-  box-shadow: var(--shadow-md);
+  transform: scale(1.004);
 }
 
 .post-body hr {
@@ -2687,9 +2695,9 @@ html.theme-anim::view-transition-new(root) {
   /* 手机上缩略图放右侧：通栏会把竖图裁成一条，
      也会让长图一张占满一屏；右列按原比例显示，图是完整的 */
   .post-card.has-thumb {
-    grid-template-columns: minmax(0, 1fr) 40%;
+    grid-template-columns: minmax(0, 1fr) 34%;
     gap: 0.95rem;
-    align-items: start;
+    align-items: center;
   }
 
   .card-thumb {
@@ -3915,9 +3923,10 @@ ${heroFigure}
           const tagHtml = (p.tagLinks || [])
             .map((t) => `<a class="tag" href="/tags/${encodeURIComponent(t.slug)}/">${escapeHtml(t.name)}</a>`)
             .join('');
-          const ar = p.coverW && p.coverH ? ` style="aspect-ratio:${p.coverW} / ${p.coverH}"` : '';
+          // 缩略图统一比例：横图 4:3、竖图 3:4，列表看起来齐整，卡片不会被长图带高
+          const shape = p.coverH && p.coverW ? (p.coverH > p.coverW ? ' is-portrait' : ' is-landscape') : '';
           const thumb = p.cover
-            ? `<a class="card-thumb"${ar} href="/p/${encodeURIComponent(p.slug)}/" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></a>`
+            ? `<a class="card-thumb${shape}" href="/p/${encodeURIComponent(p.slug)}/" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.cover)}" alt="" loading="lazy" decoding="async"></a>`
             : '';
           const lead = idx === 0 ? ' post-card--lead' : '';
           const mins = p.minutes >= 3 ? `<span class="card-dot" aria-hidden="true"></span><span>${p.minutes} 分钟</span>` : '';
