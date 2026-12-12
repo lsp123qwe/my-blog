@@ -1142,13 +1142,26 @@ body.is-locked {
   width: 100%;
   max-width: 100%;
   height: auto;
-  max-height: min(470px, 50svh);
+  max-height: none;
   margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
   border-radius: 2px;
   overflow: hidden;
-  background: var(--bg-soft);
+  /* 透明底：图片按自身比例铺满，任何情况下都不会露出浅色"边框" */
+  background: transparent;
   clip-path: inset(0 0 100% 0 round 2px);
+}
+
+/* 竖图：限高，居中显示整张图，左右留出的是页面底色而不是色块 */
+.hero-figure.is-portrait {
+  height: min(430px, 54vh);
+  height: min(430px, 54svh);
+}
+
+.hero-figure.is-portrait img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
 }
 
 html.can-anim .hero-figure {
@@ -1162,10 +1175,9 @@ html.can-anim .hero-figure {
 }
 
 .hero-figure img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   object-fit: contain;
   cursor: zoom-in;
   transform: translate3d(0, var(--py, 0px), 0);
@@ -1269,7 +1281,7 @@ html.can-anim .hero-figure {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   transition: filter 0.5s var(--ease);
 }
 
@@ -2662,8 +2674,12 @@ html.theme-anim::view-transition-new(root) {
     justify-self: center;
     width: 100%;
     height: auto;
-    max-height: min(380px, 46svh);
+    max-height: none;
     border-radius: 2px;
+  }
+
+  .hero-figure.is-portrait {
+    height: min(380px, 46svh);
   }
 }
 
@@ -2686,7 +2702,10 @@ html.theme-anim::view-transition-new(root) {
     justify-self: center;
     width: 100%;
     height: auto;
-    max-height: min(330px, 40svh);
+    max-height: none;
+  }
+  .hero-figure.is-portrait {
+    height: min(330px, 40svh);
   }
   body {
     font-size: 16px;
@@ -3872,9 +3891,10 @@ ${body}
    ------------------------------------------------------------ */
 function homePage({ site, posts, tags }) {
   const latest = posts[0];
+  const portrait = Boolean(site.coverW && site.coverH && site.coverH > site.coverW);
   const heroFigure = site.cover
-    ? `    <figure class="hero-figure"${site.coverW ? ` style="aspect-ratio:${site.coverW} / ${site.coverH}"` : ''}>
-      <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08" data-zoom
+    ? `    <figure class="hero-figure${portrait ? ' is-portrait' : ''}"${site.coverW ? ` style="aspect-ratio:${site.coverW} / ${site.coverH}"` : ''}>
+      <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-zoom
            loading="eager" decoding="async"${site.coverW ? ` width="${site.coverW}" height="${site.coverH}"` : ' width="1200" height="900"'}>
     </figure>`
     : '';
