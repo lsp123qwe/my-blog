@@ -8,6 +8,7 @@
 
 import { mkdir, readdir, readFile, writeFile, rm, cp, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -1136,11 +1137,12 @@ body.is-locked {
 
 .hero-figure {
   position: relative;
+  align-self: center;
   justify-self: end;
-  width: auto;
+  width: 100%;
   max-width: 100%;
-  height: min(470px, 50vh);
-  height: min(470px, 50svh);
+  height: auto;
+  max-height: min(470px, 50svh);
   margin: 0.15rem 0 0;
   aspect-ratio: 4 / 3;
   border-radius: 2px;
@@ -1160,6 +1162,8 @@ html.can-anim .hero-figure {
 }
 
 .hero-figure img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -2656,9 +2660,9 @@ html.theme-anim::view-transition-new(root) {
   .hero-figure {
     order: 2;
     justify-self: center;
-    width: auto;
-    height: min(380px, 46vh);
-    height: min(380px, 46svh);
+    width: 100%;
+    height: auto;
+    max-height: min(380px, 46svh);
     border-radius: 2px;
   }
 }
@@ -2680,9 +2684,9 @@ html.theme-anim::view-transition-new(root) {
 
   .hero-figure {
     justify-self: center;
-    width: auto;
-    height: min(330px, 40vh);
-    height: min(330px, 40svh);
+    width: 100%;
+    height: auto;
+    max-height: min(330px, 40svh);
   }
   body {
     font-size: 16px;
@@ -3085,6 +3089,52 @@ main {
 .js .card-thumb img.is-loaded,
 .js .post-cover img.is-loaded {
   opacity: 1;
+}
+
+/* 图片没加载出来：给一个安静的重试位，而不是浏览器的破图标 */
+.img-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  height: 100%;
+  min-height: 132px;
+  padding: 1.2rem;
+  border: 0;
+  border-radius: inherit;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.25s var(--ease);
+}
+
+.img-retry:active {
+  background: var(--line);
+}
+
+.img-retry-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.img-retry-act {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.card-thumb.is-broken {
+  background: var(--bg-soft);
 }
 
 /* 悬停时缩略图外的边框退场，让画面本身浮起来 */
@@ -3541,6 +3591,50 @@ function SITE_CLIENT() {
     }
   });
 
+  /* ---- 图片没加载出来：自动重试，仍失败就给个能点的重试位，不留破图标 ---- */
+  function imgBase(src) {
+    return String(src || '').replace(/([?&])r=[^&]*/g, '').replace(/[?&]$/, '');
+  }
+  function withRetry(src, n) {
+    var base = imgBase(src);
+    return base + (base.indexOf('?') > -1 ? '&' : '?') + 'r=' + n;
+  }
+  function giveUp(img) {
+    var thumb = img.parentNode && img.parentNode.classList &&
+      img.parentNode.classList.contains('card-thumb') ? img.parentNode : null;
+    if (thumb) {
+      thumb.classList.add('is-broken');
+      img.style.visibility = 'hidden';
+      return;
+    }
+    img.style.display = 'none';
+    img.removeAttribute('data-zoom');
+    var host = img.parentNode;
+    if (!host || host.querySelector('.img-retry')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'img-retry';
+    btn.innerHTML = '<span class="img-retry-dot" aria-hidden="true"></span>' +
+      '<span>图片没加载出来</span><span class="img-retry-act">点这里重试</span>';
+    btn.addEventListener('click', function () {
+      if (btn.parentNode) btn.parentNode.removeChild(btn);
+      img.style.display = '';
+      img.setAttribute('data-retry', '0');
+      img.src = withRetry(img.getAttribute('src'), Date.now() % 1000000);
+    });
+    host.appendChild(btn);
+  }
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    var n = Number(img.getAttribute('data-retry') || 0);
+    if (n >= 2) { giveUp(img); return; }
+    img.setAttribute('data-retry', String(n + 1));
+    setTimeout(function () {
+      img.src = withRetry(img.getAttribute('src'), n + 1);
+    }, 600 + n * 900);
+  }, true);
+
   /* ---- 首屏数字滚动 ---- */
   var counters = document.querySelectorAll('[data-count]');
   if (counters.length) {
@@ -3781,7 +3875,7 @@ function homePage({ site, posts, tags }) {
   const heroFigure = site.cover
     ? `    <figure class="hero-figure"${site.coverW ? ` style="aspect-ratio:${site.coverW} / ${site.coverH}"` : ''}>
       <img src="${escapeHtml(site.cover)}" alt="${escapeHtml(site.title)}" data-para="0.08" data-zoom
-           fetchpriority="high" decoding="async"${site.coverW ? ` width="${site.coverW}" height="${site.coverH}"` : ' width="1200" height="900"'}>
+           loading="eager" decoding="async"${site.coverW ? ` width="${site.coverW}" height="${site.coverH}"` : ' width="1200" height="900"'}>
     </figure>`
     : '';
 
@@ -3880,7 +3974,7 @@ ${related
       <h1 class="post-title" data-reveal style="--d:60ms">${escapeHtml(post.title)}</h1>
       ${tagHtml ? `<div class="post-tags" data-reveal style="--d:120ms">${tagHtml}</div>` : ''}
     </header>
-    ${post.cover ? `<figure class="post-cover" data-reveal style="--d:160ms${post.coverW ? `;aspect-ratio:${post.coverW} / ${post.coverH}` : ''}"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}" loading="eager" fetchpriority="high" data-zoom></figure>` : ''}
+    ${post.cover ? `<figure class="post-cover" data-reveal style="--d:160ms${post.coverW ? `;aspect-ratio:${post.coverW} / ${post.coverH}` : ''}"><img src="${escapeHtml(post.cover)}" alt="${escapeHtml(post.title)}" loading="eager" decoding="async" data-zoom></figure>` : ''}
     <div class="post-grid">
       <div class="post-body">
 ${html}
@@ -4545,10 +4639,122 @@ function imageSize(buf) {
   return null;
 }
 
+/* ---------------- 图片：压缩 + 版本号 ---------------- */
+
+/**
+ * 图片一改内容，URL 上的 ?v= 就跟着变。
+ * 否则浏览器会把旧图/加载失败的响应缓存 30 天，换了图也看不见。
+ */
+let IMG_VER = new Map();
+const IMG_MAX_W = 1600;
+const IMG_MAX_BYTES = 260 * 1024;
+
+function imageTool() {
+  const cands = [
+    ['vips', ['--version']],
+    ['magick', ['-version']],
+    ['convert', ['-version']],
+  ];
+  for (const [bin, args] of cands) {
+    try {
+      const r = spawnSync(bin, args, { stdio: 'ignore', timeout: 8000 });
+      if (r && r.status === 0) return bin;
+    } catch (e) {
+      /* 没装就算了 */
+    }
+  }
+  return null;
+}
+
+/** 把 src 缩到 width 宽（只缩不放），顺带重新编码压缩 */
+function shrinkImage(tool, src, out, width) {
+  let args;
+  if (tool === 'vips') {
+    args = ['thumbnail', src, out, String(width), '--height', '100000', '--size', 'down', '--Q', '80', '--strip'];
+  } else if (tool === 'magick') {
+    args = [src, '-resize', width + 'x>', '-strip', '-quality', '80', '-interlace', 'Plane', out];
+  } else {
+    args = [src, '-resize', width + 'x>', '-strip', '-quality', '80', '-interlace', 'Plane', out];
+  }
+  const r = spawnSync(tool, args, { stdio: 'ignore', timeout: 120000 });
+  return r && r.status === 0;
+}
+
+/**
+ * 复制 public 之后调用：把 dist 里过大的图缩到手机够用的尺寸，
+ * 并给每张图算内容指纹，供模板拼 ?v=。
+ */
+async function optimizeImages() {
+  const ver = new Map();
+  const dir = path.join(DIST, 'images');
+  if (!existsSync(dir)) return ver;
+
+  const tool = imageTool();
+  const files = [];
+  const walk = async (d) => {
+    const list = await readdir(d, { withFileTypes: true }).catch(() => []);
+    for (const ent of list) {
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) await walk(full);
+      else if (/\.(jpe?g|png|webp)$/i.test(ent.name)) files.push(full);
+    }
+  };
+  await walk(dir);
+
+  let saved = 0;
+  let count = 0;
+  for (const full of files) {
+    const rel = '/' + path.relative(DIST, full).split(path.sep).join('/');
+    let buf = await readFile(full);
+    const dim = imageSize(buf);
+    const ext = path.extname(full).toLowerCase();
+    const tooBig = buf.length > IMG_MAX_BYTES;
+    const tooWide = dim && dim.w > IMG_MAX_W;
+    if (tool && (tooBig || tooWide)) {
+      const tmp = full + '.opt' + ext;
+      const targetW = Math.max(1, Math.min(dim ? dim.w : IMG_MAX_W, IMG_MAX_W));
+      try {
+        if (shrinkImage(tool, full, tmp, targetW) && existsSync(tmp)) {
+          const nb = await readFile(tmp);
+          // 只有确实变小才替换，避免越压越大
+          if (nb.length > 0 && nb.length < buf.length) {
+            await writeFile(full, nb);
+            saved += buf.length - nb.length;
+            count++;
+            buf = nb;
+          }
+          await rm(tmp, { force: true });
+        }
+      } catch (e) {
+        /* 单张失败不影响构建 */
+      }
+    }
+    ver.set(rel, createHash('sha1').update(buf).digest('hex').slice(0, 8));
+  }
+
+  if (count) {
+    console.log(`· 图片自动压缩：${count} 张，共省下 ${(saved / 1024 / 1024).toFixed(1)}MB（手机打开更快）`);
+  } else if (!tool) {
+    console.log('· 提示：构建环境没有 vips / ImageMagick，图片按原样输出');
+  }
+  return ver;
+}
+
+/** 给页面里所有 /images/ 的 src 加上内容指纹 */
+function versionImages(html) {
+  if (!IMG_VER.size) return html;
+  return html.replace(/(\ssrc=")(\/images\/[^"?#]+)(")/g, (m, a, url, b) => {
+    const v = IMG_VER.get(url);
+    return v ? a + url + '?v=' + v + b : m;
+  });
+}
+
 async function withSize(target, key) {
   if (!target || !target[key] || !String(target[key]).startsWith('/')) return;
-  const full = path.join(ROOT, 'public', String(target[key]).replace(/^\//, ''));
-  if (!existsSync(full)) return;
+  const rel = String(target[key]).replace(/^\//, '');
+  // 优先读 dist 里已经压过的图，尺寸才和实际上线的一致
+  const full = [path.join(DIST, rel), path.join(ROOT, 'public', rel)].find((f) => existsSync(f));
+  if (!full) return;
   try {
     const dim = imageSize(await readFile(full));
     if (dim && dim.w > 0 && dim.h > 0) {
@@ -4654,6 +4860,13 @@ async function main() {
   await rm(DIST, { recursive: true, force: true });
   await mkdir(DIST, { recursive: true });
 
+  /* ---- 先把静态资源搬进 dist，再做图片压缩与版本号 ---- */
+  const publicDir = path.join(ROOT, 'public');
+  if (existsSync(publicDir)) {
+    await cp(publicDir, DIST, { recursive: true });
+  }
+  IMG_VER = await optimizeImages();
+
   const cfg = await readJson(path.join(ROOT, 'content/site.json'), {});
   const about = await readAbout();
 
@@ -4727,7 +4940,7 @@ async function main() {
   const write = async (rel, content) => {
     const full = path.join(DIST, rel);
     await mkdir(path.dirname(full), { recursive: true });
-    await writeFile(full, content);
+    await writeFile(full, rel.endsWith('.html') ? versionImages(content) : content);
   };
 
   /* ---- 首页 ---- */
@@ -4868,12 +5081,6 @@ async function main() {
   await writeFile(path.join(DIST, 'assets', 'style.css'), CSS);
   await writeFile(path.join(DIST, 'assets', 'site.js'), `(${SITE_CLIENT.toString()})();\n`);
 
-  /* ---- 静态资源（图片等） ---- */
-  const publicDir = path.join(ROOT, 'public');
-  if (existsSync(publicDir)) {
-    await cp(publicDir, DIST, { recursive: true });
-  }
-
   /* ---- 写作后台 ---- */
   await mkdir(path.join(DIST, 'admin'), { recursive: true });
   const cmsCandidates = [
@@ -4910,13 +5117,12 @@ async function main() {
   if (!site.url) {
     console.log('· 提示：content/site.json 里的 url 为空，sitemap 与分享卡片的链接不完整');
   }
-  const heavy = await bigImages(path.join(ROOT, 'public', 'images'));
+  const heavy = await bigImages(path.join(DIST, 'images'));
   if (heavy.length) {
-    console.log(`· 注意：有 ${heavy.length} 张图片超过 400KB，手机网络下会很慢：`);
+    console.log(`· 注意：压缩后仍有 ${heavy.length} 张图片超过 400KB，手机网络下会偏慢：`);
     for (const [name, size] of heavy.slice(0, 8)) {
-      console.log(`    ${name}  ${(size / 1024 / 1024).toFixed(1)}MB`);
+      console.log(`    ${name}  ${(size / 1024).toFixed(0)}KB`);
     }
-    console.log('    建议用 squoosh.app 压到 300KB 以内再上传');
   }
 }
 
